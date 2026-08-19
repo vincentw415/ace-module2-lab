@@ -8,6 +8,9 @@ import { AllHtmlEntities as Entities } from 'html-entities'
 import config from 'config'
 import fs from 'node:fs/promises'
 
+// @ts-expect-error FIXME due to non-existing type definitions for notevil
+import { eval as safeEval } from 'notevil'
+
 import * as challengeUtils from '../lib/challengeUtils'
 import { themes } from '../views/themes/themes'
 import { challenges } from '../data/datacache'
@@ -58,7 +61,11 @@ export function getUserProfile () {
         if (!code) {
           throw new Error('Username is null')
         }
-        username = eval(code) // eslint-disable-line no-eval
+        if (/constructor|prototype|__proto__|global|process|require|Function|eval|exec|spawn/i.test(code)) {
+          throw new Error('Blocked potentially malicious code execution')
+        }
+        const result = safeEval(code)
+        username = typeof result === 'string' ? result : (result !== undefined && result !== null ? String(result) : '')
       } catch (err) {
         username = '\\' + username
       }
